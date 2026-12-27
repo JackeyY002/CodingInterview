@@ -6,10 +6,11 @@ import type {
   StageGuide,
 } from "./handbook-types";
 import { handbookSeeds } from "./handbook-seeds";
+import { leetcodeHandbookSeeds } from "./leetcode-handbook-seeds";
 import { examplesForStage, interviewExamples } from "./interview-examples";
 
-export const HANDBOOK_VERSION = "2026-12-27.1";
-export const PROMPT_VERSION = "interviewer-handbook-v1";
+export const HANDBOOK_VERSION = "2026-12-27.2";
+export const PROMPT_VERSION = "interviewer-leetcode-v2";
 
 const goals: Record<InterviewStage, [string, string]> = {
   intro: [
@@ -93,7 +94,7 @@ const anchors: Record<
 
 export function getHandbook(problemId: string): ProblemHandbook {
   const problem = getProblem(problemId);
-  const seed = handbookSeeds[problemId];
+  const seed = leetcodeHandbookSeeds[problemId] ?? handbookSeeds[problemId];
   if (!seed) throw new Error(`Missing interview handbook: ${problemId}`);
   const stage = (
     name: InterviewStage,
@@ -279,7 +280,7 @@ export function validateHandbookCorpus(problemIds: string[]): string[] {
   )
     errors.push("Duplicate shared example ID");
   for (const id of problemIds) {
-    if (!handbookSeeds[id]) {
+    if (!leetcodeHandbookSeeds[id] && !handbookSeeds[id]) {
       errors.push(`${id}: missing handbook`);
       continue;
     }
@@ -297,7 +298,7 @@ export function validateHandbookCorpus(problemIds: string[]): string[] {
     if (book.followUps.some((row) => !row.listenFor))
       errors.push(`${id}: missing follow-up guidance`);
   }
-  for (const id of Object.keys(handbookSeeds))
+  for (const id of Object.keys(leetcodeHandbookSeeds))
     if (!problemIds.includes(id)) errors.push(`${id}: unknown problem`);
   return errors;
 }

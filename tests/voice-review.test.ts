@@ -20,7 +20,7 @@ afterEach(() => {
 });
 const session: InterviewSession = {
   id: "i_test",
-  problemId: "cargo-match",
+  problemId: "lc-1",
   createdAt: "2030-01-01",
   updatedAt: "2030-01-01",
   status: "ready",

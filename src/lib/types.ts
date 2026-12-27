@@ -11,6 +11,14 @@ export interface TestCase {
   input: Record<string, JsonValue>;
   expected?: JsonValue;
 }
+export type StudyPlan = "Top Interview 150" | "LeetCode 75";
+export interface ProblemSource {
+  platform: "LeetCode";
+  number: number;
+  url: string;
+  studyPlans: StudyPlan[];
+  verifiedAt: string;
+}
 export interface Problem {
   id: string;
   title: string;
@@ -23,7 +31,7 @@ export interface Problem {
   examples: TestCase[];
   hiddenTests: TestCase[];
   /** Trusted Java expression. Harness locals: Solution s; Map<String,Object> in.
-   * Helpers: ints(Object), matrix(Object), integer(Object), text(Object),
+   * Helpers: ints(Object), matrix(Object), charsMatrix(Object), integer(Object), text(Object),
    * linked(Object), tree(Object). Results support arrays, collections, ListNode and TreeNode. */
   invocation: string;
   referenceCode: string;
@@ -33,6 +41,13 @@ export interface Problem {
   explanation: string;
   complexity: { time: string; space: string };
   rubric: string[];
+  source?: ProblemSource;
+  comparison?:
+    | "unordered-indices"
+    | "unordered-triplets"
+    | "unordered-intervals";
+  retired?: boolean;
+  replacementId?: string;
 }
 export type PublicProblem = Pick<
   Problem,
@@ -44,6 +59,9 @@ export type PublicProblem = Pick<
   | "methodSignature"
   | "starterCode"
   | "examples"
+  | "source"
+  | "retired"
+  | "replacementId"
 >;
 export type Stage =
   | "intro"

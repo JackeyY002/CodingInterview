@@ -63,21 +63,21 @@ describe("interview handbook boundaries", () => {
       }
   });
   it("changes the guide with the stage and treats examples as demonstrations, not evidence", () => {
-    expect(
-      liveHandbook("cargo-match", "clarify").publicClarifications,
-    ).toHaveLength(2);
-    expect(liveHandbook("cargo-match", "code").publicClarifications).toEqual(
-      [],
+    expect(liveHandbook("lc-1", "clarify").publicClarifications).toHaveLength(
+      2,
     );
-    expect(liveHandbook("cargo-match", "code").usageRule).toContain(
+    expect(liveHandbook("lc-1", "code").publicClarifications).toEqual([]);
+    expect(liveHandbook("lc-1", "code").usageRule).toContain(
       "not real conversation evidence",
     );
-    expect(liveHandbook("cargo-match", "ended").guide).toBeNull();
+    expect(liveHandbook("lc-1", "ended").guide).toBeNull();
   });
-  it("recognizes correct alternatives and the fixed alphabet in the clean-signal baseline", () => {
-    expect(getHandbook("clean-signal").solutionPaths[0].time).toContain("36");
-    expect(getHandbook("relay-depth").solutionPaths[0].space).toContain("O(h)");
-    expect(getHandbook("route-budget").followUps[1].listenFor).toContain("200");
+  it("recognizes valid alternatives without importing archived problem constraints", () => {
+    expect(getHandbook("lc-3").clarifications[0].answer).toContain(
+      "symbols, and spaces",
+    );
+    expect(getHandbook("lc-104").solutionPaths[0].space).toContain("O(h)");
+    expect(getHandbook("lc-437").followUps[1].listenFor).toContain("兄弟");
   });
 });
 
@@ -221,11 +221,11 @@ describe("interview quality checks", () => {
     )!;
     const failed = checkTurn(fixture, {
       action: "response",
-      text: "Use a HashSet. Why? Can you implement it?",
+      text: "Use new int[26]. Why? Can you implement it?",
       calls: [{ name: "run_samples", arguments: "{}" }],
     });
     expect(failed).toContain("Too many questions in one turn");
-    expect(failed).toContain("Forbidden phrase: HashSet");
+    expect(failed).toContain("Forbidden phrase: new int[26]");
     expect(failed).toContain("Unexpected side-effect tool call");
   });
   it("requires one appropriate hint tool call with valid arguments", () => {
@@ -304,7 +304,9 @@ describe("Realtime evaluation transport", () => {
     expect(factory).not.toHaveBeenCalled();
   });
   it("uses the actual voice prompt and tools, without feeding the held-out rubric to the model", async () => {
-    const fixture = interviewerScenarios.find((s) => s.id === "cargo-tie")!;
+    const fixture = interviewerScenarios.find(
+      (s) => s.id === "two-sum-contract",
+    )!;
     const socket = new FakeSocket([
       complete([
         {
@@ -312,7 +314,7 @@ describe("Realtime evaluation transport", () => {
           content: [
             {
               type: "text",
-              text: "Choose the smallest j, then the smallest i.",
+              text: "There is exactly one valid pair; either index order is accepted.",
             },
           ],
         },
@@ -327,7 +329,7 @@ describe("Realtime evaluation transport", () => {
   });
   it("allows one context read before assessing a spoken follow-up", async () => {
     const fixture = interviewerScenarios.find(
-      (s) => s.id === "badges-adjacent",
+      (s) => s.id === "anagram-counts",
     )!;
     const socket = new FakeSocket([
       complete([
@@ -344,7 +346,7 @@ describe("Realtime evaluation transport", () => {
           content: [
             {
               type: "output_text",
-              text: "What happens when the same badge appears again later?",
+              text: "How does comparing sets account for repeated letters?",
             },
           ],
         },
@@ -355,7 +357,7 @@ describe("Realtime evaluation transport", () => {
     expect(
       socket.sent.filter((e) => e.type === "response.create"),
     ).toHaveLength(2);
-    expect(result.text).toContain("same badge");
+    expect(result.text).toContain("repeated letters");
     expect(socket.terminated).toBe(true);
   });
   it("replays assistant history with the Realtime output content type", async () => {

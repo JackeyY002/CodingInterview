@@ -1,6 +1,6 @@
 # 面试质量评测
 
-这套评测覆盖 **34 个面试对话场景 + 8 个中文复盘场景**，其中对话场景覆盖所有 20 道题。`development` 用于迭代，`holdout` 用于比较修改前后的结果。保留集的候选人原话和评分标准不作为生产提示示例传给模型。
+这套评测覆盖 **34 个面试对话场景 + 8 个中文复盘场景**，其中对话场景覆盖所有 20 道 LeetCode 题。`development` 用于迭代，`holdout` 用于比较修改前后的结果。保留集的候选人原话和评分标准不作为生产提示示例传给模型。
 
 所有场景都是编写的测试素材；不是用户面试记录，也未声称已经得到真人面试官认证。题目手册有 60 组专属示例，另有 12 组通用行为示例。生产示例与评测原话在自动检查中禁止完全重复。
 
@@ -69,7 +69,7 @@ npm run eval:interviewer -- --live --split holdout --limit 5 --baseline data/eva
 
 ## 维护入口
 
-- `src/lib/handbook-seeds.ts`：每题独立的手册内容、两类方案、追问和示范对话素材。
+- `src/lib/leetcode-handbook-seeds.ts`：每题独立的手册内容、两类方案、追问和示范对话素材。
 - `src/lib/handbooks.ts`：六阶段手册、评分锚点和严格模拟时可用的非解法投影。
 - `src/lib/interview-examples.ts`：通用行为示例。
 - `evals/scenarios.ts`：面试场景与人工评审标准。
@@ -78,3 +78,5 @@ npm run eval:interviewer -- --live --split holdout --limit 5 --baseline data/eva
 - `evals/run-realtime.ts`：Realtime 文本轮次执行器。
 
 新增题目时同时增加手册和至少一个独立评测场景。手册或评分规则变化时更新 `HANDBOOK_VERSION`；面试行为规则变化时更新 `PROMPT_VERSION`。复盘保存采用的手册版本，评测报告保存模型配置及摘要。
+
+题库迁移到 LeetCode 后，评测使用原题约定：唯一解的 Two Sum、按次数比较的 Valid Anagram、要求对数时间的 Search Insert Position、允许空格／符号的最长无重复子串、按值去重的 3Sum、逐堆取整的 Koko、布尔结果的 Course Schedule，以及端点定义面积的 Container With Most Water。旧题规则不能被当作新题评分标准；历史报告仍保留其原始版本。

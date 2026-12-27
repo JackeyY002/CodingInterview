@@ -1184,6 +1184,23 @@ select {
   font-size: 12px;
   color: #819990;
 }
+.problem-source {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.problem-source a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  width: fit-content;
+}
+.problem-source a:hover {
+  opacity: 0.8;
+}
 .problem-content > p {
   font-size: 16px;
   line-height: 1.85;

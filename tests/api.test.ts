@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { closeDatabases, getEvents, latestSnapshot } from "../src/lib/db";
+import {
+  closeDatabases,
+  getEvents,
+  latestSnapshot,
+  createSession,
+} from "../src/lib/db";
+import { getProblem } from "../src/lib/problems";
 import type {
   SessionDetail,
   InterviewSession,
@@ -71,11 +77,40 @@ async function request(
 }
 async function create() {
   return (await (
-    await request("sessions", "POST", { problemId: "cargo-match" })
+    await request("sessions", "POST", { problemId: "lc-1" })
   ).json()) as InterviewSession;
 }
 
 describe("local application API", () => {
+  it("offers LeetCode tasks while keeping archived sessions on their saved contract", async () => {
+    const catalog = await (await request("problems")).json();
+    expect(catalog).toHaveLength(20);
+    expect(catalog.every((p: { id: string }) => p.id.startsWith("lc-"))).toBe(
+      true,
+    );
+    expect(catalog[0].source.number).toBe(1);
+    expect(catalog[0]).not.toHaveProperty("hints");
+    const original = getProblem("cargo-match");
+    const archived = createSession(original.id, original.starterCode);
+    const detail = await (await request(`sessions/${archived.id}`)).json();
+    expect(detail.problem).toMatchObject({
+      id: original.id,
+      retired: true,
+      replacementId: "lc-1",
+    });
+    expect(detail.snapshot.code).toBe(original.starterCode);
+    expect(
+      (await request("sessions", "POST", { problemId: original.id })).status,
+    ).toBe(404);
+    const retry = await (
+      await request("sessions", "POST", {
+        problemId: detail.problem.replacementId,
+      })
+    ).json();
+    expect(retry.problemId).toBe("lc-1");
+    expect(latestSnapshot(retry.id).code).toContain("twoSum");
+    expect(latestSnapshot(archived.id).code).toContain("matchCargo");
+  });
   it("blocks cross-site and hostile-host requests before any mutation", async () => {
     expect(
       (
@@ -125,7 +160,7 @@ describe("local application API", () => {
       await request(`sessions/${session.id}/review`)
     ).json();
     expect(review.reference.code).toContain("class Solution");
-    expect(review.handbook.problemId).toBe("cargo-match");
+    expect(review.handbook.problemId).toBe("lc-1");
     expect(review.handbook.examples).toHaveLength(3);
     expect(review.handbook.rubric).toHaveLength(6);
   });

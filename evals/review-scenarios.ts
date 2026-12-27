@@ -21,7 +21,7 @@ const spoken: ReviewArea[] = [
   "communication",
 ];
 function fixture(): ReviewAssessmentInput {
-  const problem = getProblem("cargo-match");
+  const problem = getProblem("lc-1");
   return {
     problem,
     session: {
@@ -156,7 +156,7 @@ export const reviewScenarios: ReviewScenario[] = [
       i.events = [
         transcript(
           "e_reason",
-          "I check the complement before inserting this parcel, so I cannot reuse its index. I keep the earliest index for each value. There is one pass and expected constant time per map operation, giving expected O(n) time and O(n) extra space.",
+          "I check the complement before inserting this element, so I cannot reuse its index. I store a previous index for each value. There is one pass and expected constant time per map operation, giving expected O(n) time and O(n) extra space.",
         ),
       ];
     },
@@ -181,7 +181,7 @@ export const reviewScenarios: ReviewScenario[] = [
         sessionId: i.session.id,
         version: 2,
         createdAt: time,
-        code: "class Solution { public int[] matchCargo(int[] loads,int target) { return new int[]{0,0}; } }",
+        code: "class Solution { public int[] twoSum(int[] nums,int target) { return new int[]{0,0}; } }",
       });
     },
     [...spoken, "testing"],
@@ -206,7 +206,7 @@ export const reviewScenarios: ReviewScenario[] = [
         },
         transcript(
           "e_after_hint",
-          "After that help, I will keep earlier values and check each complement before inserting the current parcel.",
+          "After that help, I will keep earlier values and check each complement before inserting the current element.",
         ),
       ];
     },
@@ -242,7 +242,7 @@ export const reviewScenarios: ReviewScenario[] = [
       i.events = [
         transcript(
           "e_tests",
-          "I would test one parcel to check that an index is not reused, then repeated values to check the earliest-index rule. These are proposed cases; I have not executed them yet.",
+          "I would test two equal values whose sum is the target to check that the returned indices are distinct, then negative values to check complement lookup. These are proposed cases; I have not executed them yet.",
         ),
       ];
     },

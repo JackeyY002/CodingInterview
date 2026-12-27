@@ -30,7 +30,7 @@ import type {
   Review,
 } from "@/lib/types";
 import { formatTime, STAGES } from "@/lib/interview";
-import { Brand, dateLabel, Notice, Spinner } from "./ui";
+import { Brand, dateLabel, Notice, Spinner, ProblemOrigin } from "./ui";
 
 type HistoryItem = InterviewSession & {
   title: string;
@@ -248,6 +248,7 @@ export function Dashboard() {
                           .filter((p) => p.difficulty === difficulty)
                           .map((p) => (
                             <option key={p.id} value={p.id}>
+                              {p.source ? `#${p.source.number} ` : ""}
                               {p.title}
                             </option>
                           ))}
@@ -493,8 +494,8 @@ export function Dashboard() {
               <span className="eyebrow">CURATED FOR YOUR NEXT ROUND</span>
               <h1>认真练好，每一道。</h1>
               <p>
-                20 道原创算法题 · 5 道简单 / 15 道中等 ·
-                每题附带测试、分级提示和延伸追问
+                20 道 LeetCode 精选题 · 5 道简单 / 15 道中等 · 选自官方 Top
+                Interview 150 与 LeetCode 75
               </p>
             </div>
             <div className="problem-grid">
@@ -511,6 +512,7 @@ export function Dashboard() {
                     ) && <CheckCircle2 size={17} className="accent-text" />}
                   </div>
                   <h3>{problem.title}</h3>
+                  <ProblemOrigin source={problem.source} />
                   <p>{problem.description[0]}</p>
                   <button
                     className="button secondary"

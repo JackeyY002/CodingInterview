@@ -32,6 +32,7 @@ import {
   Notice,
   Spinner,
   totalTokens,
+  ProblemOrigin,
 } from "./ui";
 import { caseLabel } from "./interview-room";
 import { InterviewHandbook } from "./interview-handbook";
@@ -114,7 +115,7 @@ export function ReviewPage({ id }: { id: string }) {
     setRestarting(true);
     try {
       const session = await api<InterviewSession>("/sessions", "POST", {
-        problemId: detail!.problem.id,
+        problemId: detail!.problem.replacementId ?? detail!.problem.id,
         difficulty: detail!.problem.difficulty,
       });
       router.push(`/interview/${session.id}`);
@@ -215,6 +216,7 @@ export function ReviewPage({ id }: { id: string }) {
               {dateLabel(detail.session.createdAt)}
               <span>·</span>Java / English
             </p>
+            <ProblemOrigin source={detail.problem.source} />
           </div>
           <button
             className="button primary"
@@ -226,7 +228,7 @@ export function ReviewPage({ id }: { id: string }) {
             ) : (
               <>
                 <RefreshCw size={17} />
-                再练一次
+                {detail.problem.retired ? "练习 LeetCode 题" : "再练一次"}
               </>
             )}
           </button>

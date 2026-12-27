@@ -65,11 +65,19 @@ SQLite 默认保存在 `data/interviews.sqlite`。数据库、环境变量、依
 
 容器需要预先拉取；应用运行代码时不会自动联网下载镜像。首次检查未就绪时，点击首页的环境重新检测。
 
-## 原创题库
+## LeetCode 精选题库
 
-20 道原创题面：5 道简单、15 道中等，覆盖数组／哈希、双指针／滑动窗口、栈、二分、链表、树／图和动态规划。共有 163 个样例和隐藏测试。每题包含 Java 模板、参考实现、三级提示、常见错误、评分要点、中文解法与延伸问题。
+20 道 LeetCode 经典面试题：5 道简单、15 道中等，选自官方 [Top Interview 150](https://leetcode.com/studyplan/top-interview-150/) 和 [LeetCode 75](https://leetcode.com/studyplan/leetcode-75/)。覆盖数组／哈希、双指针／滑动窗口、栈、二分、链表、树／图和动态规划。每题保留原题名称、题号、链接与标准 Java 方法签名。选择依据是官方面试题单，不代表某家公司近期出题频率或面试命中保证。
 
-题库位于 `src/lib/problems.ts`。运行器使用题目自带的可信调用表达式调用 `Solution` 方法；自定义测试只提供数据，不能改写调用表达式。
+题库位于 `src/lib/leetcode-problems.ts`，公开原题约定核对日期为 2026-12-27。应用展示独立撰写的英文题意摘要，完整题面通过原题链接查看；160 个本地样例／隐藏检查、Java 参考实现、三级提示、面试手册和中文讲解由本项目维护，不冒称 LeetCode 官方判题数据。
+
+简单题：#1 Two Sum、#242 Valid Anagram、#35 Search Insert Position、#206 Reverse Linked List、#104 Maximum Depth of Binary Tree。
+
+中等题：#209 Minimum Size Subarray Sum、#3 Longest Substring Without Repeating Characters、#15 3Sum、#56 Merge Intervals、#739 Daily Temperatures、#33 Search in Rotated Sorted Array、#875 Koko Eating Bananas、#19 Remove Nth Node From End of List、#437 Path Sum III、#207 Course Schedule、#200 Number of Islands、#322 Coin Change、#198 House Robber、#300 Longest Increasing Subsequence、#11 Container With Most Water。
+
+运行器使用题目自带的可信调用表达式调用 `Solution` 方法；自定义测试只提供数据，不能改写调用表达式。Two Sum 接受任意索引顺序，3Sum 接受三元组内外的任意顺序但拒绝重复结果，Merge Intervals 接受区间顺序变化但不交换端点。原始运行输出保持不变，便于复盘定位。
+
+`src/lib/legacy-problems.ts` 和旧手册只用于读取历史面试，保留当时的题意、代码版本与评分依据，不再进入新建面试的题库。历史复盘的重练入口转到对应 LeetCode 题。
 
 预置辅助类型：
 
@@ -78,7 +86,7 @@ class ListNode { int val; ListNode next; /* 无参、单值、值+next 构造器
 class TreeNode { int val; TreeNode left, right; /* 无参、单值、完整构造器 */ }
 ```
 
-链表使用数组表示；二叉树使用层序数组（`null` 表示空节点）。空链表返回值规范化为 `[]`。
+链表使用数组表示；二叉树使用层序数组（`null` 表示空节点）。空链表返回值规范化为 `[]`。#200 的 `char[][]` 使用嵌套单字符字符串数组，例如 `[["1","0"],["0","1"]]`。
 
 ## 复盘与证据
 
@@ -122,7 +130,7 @@ npm run build
 
 `npm test` 验证会话计时、15 秒断线租约、45 分钟结束、不可变快照、冲突保护、提示权限、重复请求、同源保护、隐藏题解权限、语音请求结构和复盘证据验证。
 
-`npm run test:java` 需要正在运行的 Docker。它在 Java 21 容器内执行所有 20 个参考解法与 163 个用例，并验证编译失败、异常、死循环、超量输出、错误答案和隔离边界。
+`npm run test:java` 需要正在运行的 Docker。它在 Java 21 容器内执行所有 20 个参考解法与 160 个用例，并验证 3 组允许的答案顺序、编译失败、异常、死循环、超量输出、错误答案和隔离边界。
 
 真实语音质量的人工验收：连接麦克风完成面试；测试说话中打断、思考停顿、编辑时保持安静、分级求助、断网重连、结束后引用原话的中文复盘。无 API Key 或麦克风的自动测试不能证明这些体验或延迟目标已达标。
 
