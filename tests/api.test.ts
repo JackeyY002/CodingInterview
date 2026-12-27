@@ -109,6 +109,7 @@ describe("local application API", () => {
       await request(`sessions/${session.id}`)
     ).json()) as SessionDetail;
     expect(data.problem).not.toHaveProperty("referenceCode");
+    expect(data.problem).not.toHaveProperty("handbook");
     expect(data.runs).toEqual([]);
     expect((await request(`sessions/${session.id}/review`)).status).toBe(403);
     expect(
@@ -124,6 +125,9 @@ describe("local application API", () => {
       await request(`sessions/${session.id}/review`)
     ).json();
     expect(review.reference.code).toContain("class Solution");
+    expect(review.handbook.problemId).toBe("cargo-match");
+    expect(review.handbook.examples).toHaveLength(3);
+    expect(review.handbook.rubric).toHaveLength(6);
   });
   it("binds execution to an immutable snapshot and distinguishes old test results", async () => {
     const session = await create();
@@ -144,6 +148,8 @@ describe("local application API", () => {
       await request(`sessions/${session.id}/context`)
     ).json();
     expect(context.code.version).toBe(2);
+    expect(context.interviewerGuide.stage).toBe(context.stage);
+    expect(context.interviewerGuide).not.toHaveProperty("solutionPaths");
     expect(context.recentRuns[0].isCurrentVersion).toBe(false);
     const conflict = await request(`sessions/${session.id}/snapshot`, "POST", {
       code: "stale",

@@ -34,8 +34,11 @@ import {
   totalTokens,
 } from "./ui";
 import { caseLabel } from "./interview-room";
+import { InterviewHandbook } from "./interview-handbook";
+import type { ProblemHandbook } from "@/lib/handbook-types";
 
 interface ReviewBundle {
+  handbook: ProblemHandbook;
   review: Review | null;
   reference: {
     code: string;
@@ -428,6 +431,7 @@ export function ReviewPage({ id }: { id: string }) {
             </div>
           </div>
         </section>
+        <InterviewHandbook handbook={bundle.handbook} />
         <section className="panel evidence-section" id="evidence-timeline">
           <div className="section-heading">
             <div className="icon-heading">

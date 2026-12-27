@@ -12,6 +12,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:java": "tsx scripts/verify-java.ts",
+    "eval:interviewer": "node --import tsx scripts/evaluate.ts --suite interviewer",
+    "eval:review": "node --import tsx scripts/evaluate.ts --suite review",
+    "eval:all": "node --import tsx scripts/evaluate.ts",
     "postinstall": "node scripts/prepare-editor.mjs"
   },
   "dependencies": {
@@ -27,8 +30,10 @@
     "@types/node": "^22.15.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@types/ws": "^8.18.2",
     "tsx": "^4.20.0",
     "typescript": "^5.9.0",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "ws": "^8.23.4"
   }
 }

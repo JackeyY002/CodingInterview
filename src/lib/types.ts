@@ -143,6 +143,7 @@ export interface ReviewDimension {
   evidenceIds: string[];
 }
 export interface Review {
+  handbookVersion?: string;
   sessionId: string;
   createdAt: string;
   status: "complete" | "partial";

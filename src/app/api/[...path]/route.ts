@@ -28,6 +28,8 @@ import { generateReview } from "@/lib/review";
 import { runJava, runnerHealth } from "@/lib/runner";
 import type { JsonValue, RunResult, TestCase } from "@/lib/types";
 import { openaiApiKey } from "@/lib/config";
+import { getHandbook } from "@/lib/handbooks";
+import { OpenAIServiceError } from "@/lib/openai-errors";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -302,6 +304,8 @@ async function handle(
       try {
         return json(await createRealtimeSecret(session, problem));
       } catch (error) {
+        if (error instanceof OpenAIServiceError)
+          throw new AppError(error.message, 502, error.code);
         const detail = error instanceof Error ? error.message : "";
         throw new AppError(
           detail === "realtime_401"
@@ -353,6 +357,7 @@ async function handle(
         throw new AppError("面试结束后才能查看解法与评分。", 403);
       return json({
         review: getReview(id),
+        handbook: getHandbook(problem.id),
         reference: {
           code: problem.referenceCode,
           explanation: problem.explanation,
