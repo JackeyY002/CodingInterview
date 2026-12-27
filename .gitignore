@@ -1,0 +1,11 @@
+node_modules/
+.next/
+out/
+data/
+.env*
+!.env.example
+public/monaco/
+*.tsbuildinfo
+coverage/
+.DS_Store
+test-results/
