@@ -9,3 +9,16 @@ public/monaco/
 coverage/
 .DS_Store
 test-results/
+
+# Private run notes and one-off local verification tooling.
+docs/agent-runs/
+scripts/seed-training-ui.ts
+scripts/training-live.ts
+evals/generation-budget.ts
+tests/generation-budget.test.ts
+
+# Local databases may also be placed outside data/ via INTERVIEW_DB_PATH.
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
