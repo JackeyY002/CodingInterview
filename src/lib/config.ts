@@ -7,6 +7,8 @@ import { parseEnv } from "node:util";
 export function openaiApiKey(
   file = resolve(process.cwd(), ".env.local"),
 ): string | undefined {
+  // Explicit process-only switch for offline UI verification; do not read a key file.
+  if (process.env.INTERVIEW_DISABLE_AI === "1") return undefined;
   try {
     const projectKey = parseEnv(
       readFileSync(file, "utf8"),

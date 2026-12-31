@@ -35,6 +35,7 @@ vi.mock("../src/lib/runner", () => ({
   ),
 }));
 import { GET, POST, DELETE } from "../src/app/api/[...path]/route";
+import { runJava } from "../src/lib/runner";
 let folder: string;
 let priorKey: string | undefined;
 beforeEach(() => {
@@ -192,6 +193,32 @@ describe("local application API", () => {
     });
     expect(conflict.status).toBe(409);
     expect((await conflict.json()).code).toBe("version_conflict");
+  });
+  it("keeps a late v1 result bound to v1 after v2 is saved during execution", async () => {
+    const session = await create();
+    const first = latestSnapshot(session.id);
+    const started = Promise.withResolvers<void>();
+    const finish = Promise.withResolvers<void>();
+    vi.mocked(runJava).mockImplementationOnce(async (_problem, code, cases) => {
+      expect(code).toBe(first.code);
+      started.resolve();
+      await finish.promise;
+      return cases.map((test) => ({ ...test, status: "passed" as const, actual: test.expected, stdout: "", stderr: "", durationMs: 1 }));
+    });
+    const pending = request(`sessions/${session.id}/run`, "POST", { snapshotId: first.id, source: "samples" });
+    await started.promise;
+    const saved = await request(`sessions/${session.id}/snapshot`, "POST", { code: `${first.code}\n// v2 saved while v1 is running`, baseVersion: first.version });
+    finish.resolve();
+    const run = await (await pending).json();
+    expect(saved.status).toBe(200);
+    expect(run.snapshotId).toBe(first.id);
+    expect(run.version).toBe(first.version);
+    const context = await (await request(`sessions/${session.id}/context`)).json();
+    expect(context.code.version).toBe(2);
+    expect(context.recentRuns[0]).toMatchObject({ id: run.id, version: 1, isCurrentVersion: false });
+    const detail = await (await request(`sessions/${session.id}`)).json();
+    expect(detail.snapshot.id).not.toBe(run.snapshotId);
+    expect(detail.runs[0].snapshotId).toBe(first.id);
   });
   it("requires explicit help for model-requested hints and keeps retries idempotent", async () => {
     const session = await create();

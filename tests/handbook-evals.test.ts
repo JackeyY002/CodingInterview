@@ -151,7 +151,7 @@ describe("evidence-aware assessment", () => {
         {
           error: {
             code: "credit_balance_exhausted",
-            message: "credential sk-secret-should-not-appear",
+            message: "credential provider-private-test-value",
           },
         },
         { status: 429 },
@@ -160,7 +160,7 @@ describe("evidence-aware assessment", () => {
     );
     expect(quota.code).toBe("insufficient_quota");
     expect(quota.message).toContain("余额");
-    expect(quota.message).not.toContain("sk-secret");
+    expect(quota.message).not.toContain("provider-private-test-value");
     const rate = await openAIError(
       Response.json(
         { error: { code: "rate_limit_exceeded" } },

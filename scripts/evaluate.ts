@@ -5,12 +5,14 @@ import { createHash } from "node:crypto";
 import { interviewerScenarios } from "../evals/scenarios";
 import { reviewScenarios } from "../evals/review-scenarios";
 import {
-  checkReview,
   checkTurn,
   validateEvaluationCorpus,
 } from "../evals/checks";
 import { runRealtimeScenario, scenarioSession } from "../evals/run-realtime";
-import { buildReviewRequest, requestReviewAssessment } from "../src/lib/review";
+import { buildReviewRequest } from "../src/lib/review";
+import { evaluateReviewScenario } from "../evals/review-result";
+import { saveEvaluationReport } from "../evals/artifacts";
+import type { ReviewFailureStage, ReviewObservation } from "../src/lib/review-observation";
 import { interviewerInstructions } from "../src/lib/interviewer";
 import { getProblem, problems } from "../src/lib/problems";
 import { HANDBOOK_VERSION, PROMPT_VERSION } from "../src/lib/handbooks";
@@ -20,7 +22,7 @@ interface Result {
   id: string;
   suite: string;
   split: string;
-  status: "not_run" | "checks_passed" | "checks_failed" | "provider_error";
+  status: "not_run" | "checks_passed" | "checks_failed" | "provider_error" | "assessment_error";
   modelCalled: boolean;
   failures: string[];
   humanReview: {
@@ -34,22 +36,13 @@ interface Result {
   durationMs?: number;
   promptHash?: string;
   evidenceCorrections?: unknown[];
+  reviewObservation?: ReviewObservation;
+  failureStage?: ReviewFailureStage;
 }
 const hash = (value: unknown) =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
 async function main() {
-  try {
-    const config = parseEnv(readFileSync(resolve(".env.local"), "utf8"));
-    for (const name of [
-      "OPENAI_REALTIME_MODEL",
-      "OPENAI_TRANSCRIPTION_MODEL",
-      "OPENAI_REVIEW_MODEL",
-    ])
-      if (config[name]?.trim()) process.env[name] = config[name].trim();
-  } catch {
-    /* Environment variables also work. */
-  }
   const args = process.argv.slice(2);
   const value = (key: string) => {
     const index = args.indexOf(key);
@@ -80,6 +73,14 @@ async function main() {
     limit < 1
   )
     throw new Error("Invalid suite, split, or limit");
+  // Fixture validation needs neither credentials nor the local credentials file.
+  if (live) {
+    try {
+      const config = parseEnv(readFileSync(resolve(".env.local"), "utf8"));
+      for (const name of ["OPENAI_REALTIME_MODEL", "OPENAI_TRANSCRIPTION_MODEL", "OPENAI_REVIEW_MODEL"])
+        if (config[name]?.trim()) process.env[name] = config[name].trim();
+    } catch { /* Environment variables also work. */ }
+  }
   const errors = validateEvaluationCorpus();
   if (errors.length) throw new Error(errors.join("\n"));
   const selected = [
@@ -101,6 +102,7 @@ async function main() {
   const report = {
     runId,
     mode: live ? "live" : "fixture-validation",
+    modelConfigSource: live ? "local-file-or-environment" : "environment-or-defaults; local file not read",
     handbookVersion: HANDBOOK_VERSION,
     promptVersion: PROMPT_VERSION,
     models: {
@@ -116,12 +118,7 @@ async function main() {
     ],
     results,
   };
-  const save = () =>
-    writeFileSync(
-      join(folder, "report.json"),
-      JSON.stringify(report, null, 2),
-      { mode: 0o600 },
-    );
+  const save = () => saveEvaluationReport(folder, report);
   let stopped = false;
   for (const row of selected) {
     const scenario = row.scenario;
@@ -161,21 +158,15 @@ async function main() {
         } else {
           const fixture = reviewScenarios.find((s) => s.id === scenario.id)!;
           result.promptHash = hash(buildReviewRequest(fixture.input).body);
-          result.modelCalled = true;
-          const output = await requestReviewAssessment(fixture.input);
-          result.output = output.content;
-          result.usage = output.usage;
-          result.failures = checkReview(fixture, output.content);
-          result.evidenceCorrections = output.evidenceCorrections;
-          if (output.evidenceCorrections.length)
-            result.failures.push(
-              "The model assigned unsupported ratings that the evidence guard had to correct",
-            );
+          Object.assign(result, await evaluateReviewScenario(fixture));
+          if (result.status === "provider_error" || result.status === "assessment_error") {
+            stopped = true;
+            process.exitCode = result.status === "provider_error" ? 2 : 1;
+          }
         }
         result.durationMs = Date.now() - start;
-        result.status = result.failures.length
-          ? "checks_failed"
-          : "checks_passed";
+        if (!stopped)
+          result.status = result.failures.length ? "checks_failed" : "checks_passed";
       } catch (error) {
         result.modelCalled = true;
         result.status = "provider_error";
@@ -234,6 +225,10 @@ async function main() {
       ...result.humanReview.criteria.map((c) => `- [ ] ${c}`),
       `\nActual output:\n\n\`\`\`json\n${JSON.stringify(result.output ?? null, null, 2)}\n\`\`\``,
     );
+    if (result.reviewObservation)
+      markdown.push(
+        `\nBusiness output observation (original, final, changes, failure stage):\n\n\`\`\`json\n${JSON.stringify(result.reviewObservation, null, 2)}\n\`\`\``,
+      );
     if (result.failures.length)
       markdown.push(
         "\nAutomatic findings:",
@@ -255,6 +250,7 @@ async function main() {
     checksPassed: results.filter((r) => r.status === "checks_passed").length,
     checksFailed: results.filter((r) => r.status === "checks_failed").length,
     providerErrors: results.filter((r) => r.status === "provider_error").length,
+    assessmentErrors: results.filter((r) => r.status === "assessment_error").length,
     notRun: results.filter((r) => r.status === "not_run").length,
   };
   console.log(
