@@ -26,7 +26,7 @@ export function InterviewHandbook({ handbook }: { handbook: ProblemHandbook }) {
         <span>{handbook.targetLevel}</span>
         <span>版本 {handbook.version}</span>
       </div>
-      <details open>
+      <details>
         <summary>题意澄清与方案取舍</summary>
         <div className="handbook-clarifications">
           {handbook.clarifications.map((row) => (

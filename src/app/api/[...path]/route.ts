@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { randomInt } from "node:crypto";
+import { createHash, randomInt } from "node:crypto";
 import {
   AppError,
   advanceStage,
@@ -18,6 +18,8 @@ import {
   newId,
   releaseHint,
   saveSnapshot,
+  saveSelfAssessment,
+  sessionForCreationRequest,
   setStatus,
   storeRun,
 } from "@/lib/db";
@@ -30,6 +32,7 @@ import type { JsonValue, RunResult, TestCase } from "@/lib/types";
 import { openaiApiKey } from "@/lib/config";
 import { getHandbook } from "@/lib/handbooks";
 import { OpenAIServiceError } from "@/lib/openai-errors";
+import { prepareTrainingGoal, trainingComparison } from "@/lib/training";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -83,6 +86,11 @@ async function body(request: Request): Promise<unknown> {
   }
 }
 const idSchema = z.string().regex(/^[a-zA-Z0-9_-]{1,200}$/);
+const trainingRequestSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("suggestion"), sourceSessionId: idSchema, reviewCreatedAt: z.string().min(1).max(100), improvementIndex: z.number().int().min(0).max(2) }).strict(),
+  z.object({ kind: z.literal("continue"), sessionId: idSchema }).strict(),
+  z.object({ kind: z.literal("manual"), sourceSessionId: idSchema, title: z.string().trim().min(1).max(160), action: z.string().trim().min(1).max(2000) }).strict(),
+]);
 const customCaseSchema = z.object({
   name: z.string().max(100),
   input: z.record(z.string(), z.unknown()),
@@ -171,8 +179,21 @@ async function handle(
           .object({
             problemId: z.string().optional(),
             difficulty: z.enum(["easy", "medium"]).default("medium"),
+            requestId: idSchema.optional(),
+            trainingGoal: trainingRequestSchema.optional(),
           })
           .parse(await body(request));
+        if (input.trainingGoal && !input.requestId)
+          throw new AppError("创建目标练习需要请求编号，便于安全重试。", 400);
+        const fingerprint = createHash("sha256").update(JSON.stringify({
+          problemId: input.problemId, difficulty: input.difficulty, trainingGoal: input.trainingGoal,
+        })).digest("hex");
+        if (input.requestId) {
+          const existing = sessionForCreationRequest(input.requestId, fingerprint);
+          if (existing) return json(existing);
+        }
+        if (input.trainingGoal && !input.problemId)
+          throw new AppError("目标练习需要指定来源题目。", 400);
         let problem = input.problemId
           ? problems.find((p) => p.id === input.problemId)
           : undefined;
@@ -189,7 +210,11 @@ async function handle(
           const candidates = fresh.length ? fresh : pool;
           problem = candidates[randomInt(candidates.length)];
         }
-        return json(createSession(problem.id, problem.starterCode), 201);
+        const trainingGoal = input.trainingGoal ? prepareTrainingGoal(problem.id, input.trainingGoal) : undefined;
+        return json(createSession(problem.id, problem.starterCode, {
+          trainingGoal,
+          creationRequest: input.requestId ? { id: input.requestId, fingerprint } : undefined,
+        }), 201);
       }
     }
     const id = idSchema.parse(path[1]);
@@ -214,6 +239,11 @@ async function handle(
     }
     if (path.length !== 3) throw new AppError("接口不存在。", 404);
     const action = path[2];
+    if (action === "self-assessment" && method === "POST") {
+      const input = z.object({ text: z.string().trim().max(6000) }).strict().parse(await body(request));
+      return json(saveSelfAssessment(id, input.text));
+    }
+    if (action === "training" && method === "GET") return json(trainingComparison(id));
     if (action === "context" && method === "GET")
       return json(interviewContext(session));
     if (action === "snapshots" && method === "GET")

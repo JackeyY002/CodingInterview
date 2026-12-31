@@ -38,6 +38,7 @@ import type {
 } from "@/lib/types";
 import { useVoice } from "@/hooks/use-voice";
 import { Brand, LoadingScreen, Notice, Spinner, ProblemOrigin } from "./ui";
+import { TrainingGoalCard } from "./training-goal";
 const CodeEditor = dynamic(
   () => import("./code-editor").then((module) => module.CodeEditor),
   {
@@ -544,6 +545,7 @@ export function InterviewRoom({ id }: { id: string }) {
             <span className="eyebrow">YOUR CHALLENGE</span>
             <h1>{problem.title}</h1>
             <ProblemOrigin source={problem.source} summary />
+            {session.trainingGoal && <TrainingGoalCard goal={session.trainingGoal} compact />}
             <div className="problem-meta">
               <span className="pill">
                 {problem.difficulty === "medium" ? "Medium" : "Easy"}

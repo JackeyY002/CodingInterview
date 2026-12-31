@@ -72,6 +72,28 @@ export type Stage =
   | "followup"
   | "ended";
 export type SessionStatus = "ready" | "active" | "paused" | "ended";
+export interface TrainingGoal {
+  id: string;
+  origin: "review_suggestion" | "user_defined";
+  title: string;
+  action: string;
+  createdAt: string;
+  sourceSessionId: string | null;
+  sourceProblemId: string | null;
+  sourceReviewCreatedAt: string | null;
+  sourceHandbookVersion: string | null;
+  sourceEvidenceIds: string[];
+  sourceDeletedAt?: string;
+}
+export type TrainingGoalRequest =
+  | { kind: "suggestion"; sourceSessionId: string; reviewCreatedAt: string; improvementIndex: number }
+  | { kind: "continue"; sessionId: string }
+  | { kind: "manual"; sourceSessionId: string; title: string; action: string };
+export interface SelfAssessment {
+  text: string;
+  savedAt: string;
+  source: "user";
+}
 export interface InterviewSession {
   id: string;
   problemId: string;
@@ -82,6 +104,9 @@ export interface InterviewSession {
   elapsedSeconds: number;
   hintLevel: number;
   heartbeatAt: string | null;
+  trainingGoal?: TrainingGoal;
+  selfAssessment?: SelfAssessment;
+  creationRequest?: { id: string; fingerprint: string };
 }
 export interface CodeSnapshot {
   id: string;
@@ -186,4 +211,16 @@ export interface SessionDetail {
   events: SessionEvent[];
   runs: RunResult[];
   review: Review | null;
+}
+export interface TrainingEvidence {
+  session: InterviewSession;
+  events: SessionEvent[];
+  snapshots: CodeSnapshot[];
+  runs: RunResult[];
+}
+export interface TrainingComparison {
+  goal: TrainingGoal;
+  baselineStatus: "available" | "deleted";
+  baseline: TrainingEvidence | null;
+  current: TrainingEvidence;
 }

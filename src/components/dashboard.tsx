@@ -618,6 +618,7 @@ function HistoryRow({
           <span>·</span>Java<span>·</span>
           {formatTime(session.elapsedSeconds)}
         </p>
+        {session.trainingGoal && <p className="history-training-goal">训练目标：{session.trainingGoal.title}{session.trainingGoal.sourceDeletedAt ? " · 来源已删除" : " · 待验证"}</p>}
       </div>
       <span className="pill">
         {session.status === "ended"

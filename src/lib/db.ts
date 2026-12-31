@@ -12,6 +12,7 @@ import type {
   RunResult,
   SessionEvent,
   SessionStatus,
+  TrainingGoal,
 } from "./types";
 
 const globalDb = globalThis as typeof globalThis & {
@@ -65,6 +66,7 @@ function writeSession(session: InterviewSession) {
 export function createSession(
   problemId: string,
   starterCode: string,
+  options: { trainingGoal?: TrainingGoal; creationRequest?: { id: string; fingerprint: string } } = {},
 ): InterviewSession {
   const date = now();
   const session: InterviewSession = {
@@ -77,9 +79,18 @@ export function createSession(
     elapsedSeconds: 0,
     hintLevel: 0,
     heartbeatAt: null,
+    ...(options.trainingGoal ? { trainingGoal: structuredClone(options.trainingGoal) } : {}),
+    ...(options.creationRequest ? { creationRequest: { ...options.creationRequest } } : {}),
   };
   db().exec("BEGIN IMMEDIATE");
   try {
+    if (options.creationRequest) {
+      const existing = sessionForCreationRequest(options.creationRequest.id, options.creationRequest.fingerprint);
+      if (existing) {
+        db().exec("COMMIT");
+        return existing;
+      }
+    }
     db()
       .prepare(
         "INSERT INTO sessions(id,problem_id,created_at,data) VALUES(?,?,?,?)",
@@ -92,6 +103,20 @@ export function createSession(
     throw error;
   }
   return session;
+}
+export function sessionForCreationRequest(id: string, fingerprint: string) {
+  const session = decode<InterviewSession>(db().prepare(
+    "SELECT data FROM sessions WHERE json_extract(data, '$.creationRequest.id')=? LIMIT 1",
+  ).get(id));
+  if (session && session.creationRequest?.fingerprint !== fingerprint)
+    throw new AppError("这个创建请求已用于另一份内容，请重新发起。", 409, "request_conflict");
+  return session;
+}
+export function saveSelfAssessment(id: string, text: string) {
+  const session = getSession(id);
+  if (session.status !== "ended") throw new AppError("请在面试结束后保存自评。", 403);
+  session.selfAssessment = { text, savedAt: now(), source: "user" };
+  return writeSession(session);
 }
 /** A 15s lease prevents an abandoned tab or disconnected voice session consuming the clock. */
 export function getSession(id: string): InterviewSession {
@@ -335,7 +360,32 @@ export function storeReview(review: Review) {
 }
 export function deleteSession(id: string) {
   getSession(id);
-  db().prepare("DELETE FROM sessions WHERE id=?").run(id);
+  db().exec("BEGIN IMMEDIATE");
+  try {
+    const linked = db().prepare(
+      "SELECT data FROM sessions WHERE json_extract(data, '$.trainingGoal.sourceSessionId')=? AND id<>?",
+    ).all(id, id);
+    for (const row of linked) {
+      const session = decode<InterviewSession>(row)!;
+      session.trainingGoal = {
+        ...session.trainingGoal!,
+        title: "原目标来源已删除",
+        action: "原建议和基线证据已清理；本场自己的对话、代码、运行与自评仍然保留。",
+        sourceSessionId: null,
+        sourceProblemId: null,
+        sourceReviewCreatedAt: null,
+        sourceHandbookVersion: null,
+        sourceEvidenceIds: [],
+        sourceDeletedAt: now(),
+      };
+      writeSession(session);
+    }
+    db().prepare("DELETE FROM sessions WHERE id=?").run(id);
+    db().exec("COMMIT");
+  } catch (error) {
+    db().exec("ROLLBACK");
+    throw error;
+  }
 }
 export function closeDatabases() {
   globalDb.interviewDatabases?.forEach((database) => database.close());
