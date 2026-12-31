@@ -24,6 +24,7 @@ import {
   type Rating,
   type Review,
   type SessionDetail,
+  type TrainingGoalRequest,
 } from "@/lib/types";
 import {
   Brand,
@@ -32,10 +33,15 @@ import {
   Notice,
   Spinner,
   totalTokens,
+  ProblemOrigin,
 } from "./ui";
 import { caseLabel } from "./interview-room";
+import { InterviewHandbook } from "./interview-handbook";
+import type { ProblemHandbook } from "@/lib/handbook-types";
+import { TrainingComparisonPanel, TrainingGoalCard } from "./training-goal";
 
 interface ReviewBundle {
+  handbook: ProblemHandbook;
   review: Review | null;
   reference: {
     code: string;
@@ -57,9 +63,16 @@ export function ReviewPage({ id }: { id: string }) {
   const router = useRouter();
   const [detail, setDetail] = useState<SessionDetail | null>(null);
   const [bundle, setBundle] = useState<ReviewBundle | null>(null);
+  const [comparisonRevision, setComparisonRevision] = useState(0);
   const [error, setError] = useState("");
   const [generating, setGenerating] = useState(false);
   const [restarting, setRestarting] = useState(false);
+  const [selfAssessment, setSelfAssessment] = useState("");
+  const [savingAssessment, setSavingAssessment] = useState(false);
+  const [manualTitle, setManualTitle] = useState("");
+  const [manualAction, setManualAction] = useState("");
+  const assessmentLoaded = useRef<string | null>(null);
+  const creationRequests = useRef(new Map<string, string>());
   const [timeline, setTimeline] = useState<"conversation" | "code" | "runs">(
     "conversation",
   );
@@ -76,6 +89,11 @@ export function ReviewPage({ id }: { id: string }) {
     const review = await api<ReviewBundle>(`/sessions/${id}/review`);
     setDetail(data);
     setBundle(review);
+    setComparisonRevision((revision) => revision + 1);
+    if (assessmentLoaded.current !== id) {
+      setSelfAssessment(data.session.selfAssessment?.text ?? "");
+      assessmentLoaded.current = id;
+    }
     setSelectedSnapshot((old) => old || data.snapshot.id);
     return review;
   }, [id, router]);
@@ -107,18 +125,41 @@ export function ReviewPage({ id }: { id: string }) {
         setFatal(true);
       });
   }, [generate, load]);
-  async function retry() {
+  async function retry(selectedGoal?: TrainingGoalRequest) {
     setRestarting(true);
+    setError("");
     try {
+      const trainingGoal = selectedGoal ?? (detail!.session.trainingGoal && !detail!.session.trainingGoal.sourceDeletedAt
+        ? { kind: "continue" as const, sessionId: id } : undefined);
+      const key = JSON.stringify(trainingGoal ?? "ordinary-retry");
+      let requestId = creationRequests.current.get(key);
+      if (!requestId) {
+        requestId = crypto.randomUUID();
+        creationRequests.current.set(key, requestId);
+      }
       const session = await api<InterviewSession>("/sessions", "POST", {
-        problemId: detail!.problem.id,
+        problemId: detail!.problem.replacementId ?? detail!.problem.id,
         difficulty: detail!.problem.difficulty,
+        requestId,
+        trainingGoal,
       });
       router.push(`/interview/${session.id}`);
     } catch (e) {
       setError(messageOf(e));
       setRestarting(false);
     }
+  }
+  async function saveAssessment() {
+    const submittedText = selfAssessment;
+    setSavingAssessment(true);
+    setError("");
+    try {
+      const session = await api<InterviewSession>(`/sessions/${id}/self-assessment`, "POST", { text: submittedText });
+      setDetail((old) => old ? { ...old, session } : old);
+      setSelfAssessment((draft) => draft === submittedText ? session.selfAssessment?.text ?? "" : draft);
+      setComparisonRevision((revision) => revision + 1);
+    } catch (failure) { setError(messageOf(failure)); }
+    finally { setSavingAssessment(false); }
   }
   function showEvidence(evidenceId: string) {
     setSelectedEvidence(evidenceId);
@@ -166,6 +207,7 @@ export function ReviewPage({ id }: { id: string }) {
     );
   if (!detail || !bundle) return <LoadingScreen />;
   const review = bundle.review;
+  const hasUnsavedAssessment = selfAssessment !== (detail.session.selfAssessment?.text ?? "");
   const hidden = detail.runs.find(
     (run) => run.source === "hidden" && run.version === detail.snapshot.version,
   );
@@ -212,6 +254,7 @@ export function ReviewPage({ id }: { id: string }) {
               {dateLabel(detail.session.createdAt)}
               <span>·</span>Java / English
             </p>
+            <ProblemOrigin source={detail.problem.source} />
           </div>
           <button
             className="button primary"
@@ -223,11 +266,20 @@ export function ReviewPage({ id }: { id: string }) {
             ) : (
               <>
                 <RefreshCw size={17} />
-                再练一次
+                {detail.session.trainingGoal && !detail.session.trainingGoal.sourceDeletedAt ? "沿着这个目标再练" : detail.problem.retired ? "练习 LeetCode 题" : "再练一次"}
               </>
             )}
           </button>
         </div>
+        {detail.session.trainingGoal && <TrainingGoalCard goal={detail.session.trainingGoal} />}
+        <section className="panel self-assessment" aria-labelledby="self-assessment-title">
+          <h2 id="self-assessment-title">先留下自己的判断</h2>
+          <p>可以先写自评，再按需展开参考答案；看过答案后也可以补充纠错记录。这里保存你的想法，不会作为 AI 评分证据。</p>
+          <label htmlFor="self-assessment-text">自评 / 纠错记录</label>
+          <textarea id="self-assessment-text" value={selfAssessment} onChange={(event) => setSelfAssessment(event.target.value)} maxLength={6000} rows={5} placeholder="哪一步做得好？哪一处还不确定？下次准备用什么证据检查？" />
+          <div className="reflection-actions"><button className="button secondary" disabled={savingAssessment} onClick={() => void saveAssessment()}>{savingAssessment ? "保存中…" : "保存自评"}</button>
+            <small>用户自评 · 非 AI 评分{hasUnsavedAssessment ? " · 有未保存更改" : ""}{detail.session.selfAssessment ? ` · 上次保存 ${dateLabel(detail.session.selfAssessment.savedAt)}` : ""}</small></div>
+        </section>
         <div className="review-metrics">
           <div>
             <Clock3 size={18} />
@@ -352,6 +404,7 @@ export function ReviewPage({ id }: { id: string }) {
                       <h3>{item.title}</h3>
                       <p>{item.action}</p>
                       {evidenceLinks(item.evidenceIds)}
+                      <button className="button secondary compact" disabled={restarting} onClick={() => void retry({ kind: "suggestion", sourceSessionId: id, reviewCreatedAt: review.createdAt, improvementIndex: index })}>把这条建议带进下一场</button>
                     </div>
                   </article>
                 ))}
@@ -381,11 +434,21 @@ export function ReviewPage({ id }: { id: string }) {
             )}
           </>
         )}
-        <section className="panel reference-section">
-          <div className="icon-heading">
+        <section className="panel manual-goal" aria-labelledby="manual-goal-title">
+          <h2 id="manual-goal-title">也可以自己定一个训练目标</h2>
+          <p>没有完整复盘时仍可使用；目标由你提出，不代表模型已确认这是弱点。</p>
+          <form onSubmit={(event) => { event.preventDefault(); void retry({ kind: "manual", sourceSessionId: id, title: manualTitle, action: manualAction }); }}>
+            <label htmlFor="manual-goal-title-input">目标名称</label><input id="manual-goal-title-input" value={manualTitle} onChange={(event) => setManualTitle(event.target.value)} maxLength={160} placeholder="例如：先说明边界，再开始编码" required />
+            <label htmlFor="manual-goal-action">下一场要做的具体动作</label><textarea id="manual-goal-action" value={manualAction} onChange={(event) => setManualAction(event.target.value)} maxLength={2000} rows={3} placeholder="描述一个能在对话、代码或运行结果中回看的动作。" required />
+            <button className="button secondary" disabled={restarting || !manualTitle.trim() || !manualAction.trim()}>按我的目标重练</button>
+          </form>
+        </section>
+        {detail.session.trainingGoal && <TrainingComparisonPanel sessionId={id} refreshKey={comparisonRevision} />}
+        <details className="panel reference-section answer-disclosure">
+          <summary className="icon-heading">
             <BookOpen size={21} />
-            <h2>解法与延伸</h2>
-          </div>
+            <span>按需查看参考解法与延伸</span>
+          </summary>
           <div className="reference-grid">
             <div>
               <div className="topic-chips">
@@ -427,7 +490,8 @@ export function ReviewPage({ id }: { id: string }) {
               <pre>{bundle.reference.code}</pre>
             </div>
           </div>
-        </section>
+        </details>
+        <details className="panel answer-disclosure handbook-disclosure"><summary>按需查看本题面试手册（含方案与示范对话）</summary><InterviewHandbook handbook={bundle.handbook} /></details>
         <section className="panel evidence-section" id="evidence-timeline">
           <div className="section-heading">
             <div className="icon-heading">

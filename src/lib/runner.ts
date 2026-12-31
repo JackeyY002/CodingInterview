@@ -4,7 +4,7 @@ import { mkdtemp, writeFile, chmod, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { isDeepStrictEqual } from "node:util";
+import { answersMatch } from "./answer-comparison";
 import { javaHarness, LIST_NODE, TREE_NODE } from "./java-harness";
 import type { CaseResult, Problem, TestCase } from "./types";
 const exec = promisify(execFile);
@@ -218,7 +218,7 @@ done
                 ? "runtime_error"
                 : "executed";
           if (status === "executed" && Object.hasOwn(test, "expected"))
-            status = isDeepStrictEqual(parsed.actual, test.expected)
+            status = answersMatch(problem, parsed.actual, test.expected)
               ? "passed"
               : "failed";
           return {

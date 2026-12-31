@@ -31,6 +31,17 @@ public class Main {
     List<?> list=(List<?>)x; int[][] a=new int[list.size()][];
     for(int i=0;i<a.length;i++) a[i]=ints(list.get(i)); return a;
   }
+  static char[][] charsMatrix(Object x) {
+    List<?> rows=(List<?>)x; char[][] grid=new char[rows.size()][];
+    for(int r=0;r<grid.length;r++){
+      List<?> row=(List<?>)rows.get(r); grid[r]=new char[row.size()];
+      for(int c=0;c<row.size();c++){
+        String cell=text(row.get(c));
+        if(cell.length()!=1)throw new IllegalArgumentException("Grid cells must be single-character strings");
+        grid[r][c]=cell.charAt(0);
+      }
+    }return grid;
+  }
   static ListNode linked(Object x) {
     if(x==null)return null; ListNode dummy=new ListNode(),p=dummy;
     for(int v:ints(x)){p.next=new ListNode(v);p=p.next;} return dummy.next;

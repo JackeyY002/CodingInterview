@@ -2,6 +2,26 @@
 import Link from "next/link";
 import { AudioLines, X, LoaderCircle } from "lucide-react";
 import type { ReactNode } from "react";
+import type { ProblemSource } from "@/lib/types";
+
+export function ProblemOrigin({
+  source,
+  summary = false,
+}: {
+  source?: ProblemSource;
+  summary?: boolean;
+}) {
+  if (!source) return null;
+  return (
+    <aside className="problem-source">
+      <a href={source.url} target="_blank" rel="noopener noreferrer">
+        LeetCode #{source.number} · 查看原题 ↗
+      </a>
+      <span>{source.studyPlans.join(" / ")}</span>
+      {summary && <span>题意摘要 · 完整题面见原题链接</span>}
+    </aside>
+  );
+}
 export function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <Link className="brand" href="/" aria-label="Roundtable 首页">

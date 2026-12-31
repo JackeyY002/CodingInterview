@@ -11,6 +11,14 @@ export interface TestCase {
   input: Record<string, JsonValue>;
   expected?: JsonValue;
 }
+export type StudyPlan = "Top Interview 150" | "LeetCode 75";
+export interface ProblemSource {
+  platform: "LeetCode";
+  number: number;
+  url: string;
+  studyPlans: StudyPlan[];
+  verifiedAt: string;
+}
 export interface Problem {
   id: string;
   title: string;
@@ -23,7 +31,7 @@ export interface Problem {
   examples: TestCase[];
   hiddenTests: TestCase[];
   /** Trusted Java expression. Harness locals: Solution s; Map<String,Object> in.
-   * Helpers: ints(Object), matrix(Object), integer(Object), text(Object),
+   * Helpers: ints(Object), matrix(Object), charsMatrix(Object), integer(Object), text(Object),
    * linked(Object), tree(Object). Results support arrays, collections, ListNode and TreeNode. */
   invocation: string;
   referenceCode: string;
@@ -33,6 +41,13 @@ export interface Problem {
   explanation: string;
   complexity: { time: string; space: string };
   rubric: string[];
+  source?: ProblemSource;
+  comparison?:
+    | "unordered-indices"
+    | "unordered-triplets"
+    | "unordered-intervals";
+  retired?: boolean;
+  replacementId?: string;
 }
 export type PublicProblem = Pick<
   Problem,
@@ -44,6 +59,9 @@ export type PublicProblem = Pick<
   | "methodSignature"
   | "starterCode"
   | "examples"
+  | "source"
+  | "retired"
+  | "replacementId"
 >;
 export type Stage =
   | "intro"
@@ -54,6 +72,28 @@ export type Stage =
   | "followup"
   | "ended";
 export type SessionStatus = "ready" | "active" | "paused" | "ended";
+export interface TrainingGoal {
+  id: string;
+  origin: "review_suggestion" | "user_defined";
+  title: string;
+  action: string;
+  createdAt: string;
+  sourceSessionId: string | null;
+  sourceProblemId: string | null;
+  sourceReviewCreatedAt: string | null;
+  sourceHandbookVersion: string | null;
+  sourceEvidenceIds: string[];
+  sourceDeletedAt?: string;
+}
+export type TrainingGoalRequest =
+  | { kind: "suggestion"; sourceSessionId: string; reviewCreatedAt: string; improvementIndex: number }
+  | { kind: "continue"; sessionId: string }
+  | { kind: "manual"; sourceSessionId: string; title: string; action: string };
+export interface SelfAssessment {
+  text: string;
+  savedAt: string;
+  source: "user";
+}
 export interface InterviewSession {
   id: string;
   problemId: string;
@@ -64,6 +104,9 @@ export interface InterviewSession {
   elapsedSeconds: number;
   hintLevel: number;
   heartbeatAt: string | null;
+  trainingGoal?: TrainingGoal;
+  selfAssessment?: SelfAssessment;
+  creationRequest?: { id: string; fingerprint: string };
 }
 export interface CodeSnapshot {
   id: string;
@@ -143,6 +186,7 @@ export interface ReviewDimension {
   evidenceIds: string[];
 }
 export interface Review {
+  handbookVersion?: string;
   sessionId: string;
   createdAt: string;
   status: "complete" | "partial";
@@ -167,4 +211,16 @@ export interface SessionDetail {
   events: SessionEvent[];
   runs: RunResult[];
   review: Review | null;
+}
+export interface TrainingEvidence {
+  session: InterviewSession;
+  events: SessionEvent[];
+  snapshots: CodeSnapshot[];
+  runs: RunResult[];
+}
+export interface TrainingComparison {
+  goal: TrainingGoal;
+  baselineStatus: "available" | "deleted";
+  baseline: TrainingEvidence | null;
+  current: TrainingEvidence;
 }

@@ -37,7 +37,8 @@ import type {
   TestCase,
 } from "@/lib/types";
 import { useVoice } from "@/hooks/use-voice";
-import { Brand, LoadingScreen, Notice, Spinner } from "./ui";
+import { Brand, LoadingScreen, Notice, Spinner, ProblemOrigin } from "./ui";
+import { TrainingGoalCard } from "./training-goal";
 const CodeEditor = dynamic(
   () => import("./code-editor").then((module) => module.CodeEditor),
   {
@@ -543,6 +544,8 @@ export function InterviewRoom({ id }: { id: string }) {
           <div className="problem-content">
             <span className="eyebrow">YOUR CHALLENGE</span>
             <h1>{problem.title}</h1>
+            <ProblemOrigin source={problem.source} summary />
+            {session.trainingGoal && <TrainingGoalCard goal={session.trainingGoal} compact />}
             <div className="problem-meta">
               <span className="pill">
                 {problem.difficulty === "medium" ? "Medium" : "Easy"}
@@ -552,7 +555,7 @@ export function InterviewRoom({ id }: { id: string }) {
             {problem.description.map((paragraph, index) => (
               <p key={index}>{paragraph}</p>
             ))}
-            <h3>Examples</h3>
+            <h3>{problem.source ? "Local practice examples" : "Examples"}</h3>
             {problem.examples.map((example, index) => (
               <div className="example" key={example.name}>
                 <span>Example {index + 1}</span>

@@ -1,4 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+vi.mock("../src/lib/config", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../src/lib/config")>();
+  return {
+    ...original,
+    // Configuration tests use explicit temporary paths; transport tests never read
+    // the real project's credential file, even when a local key is configured.
+    openaiApiKey: (file?: string) => file ? original.openaiApiKey(file) : "test-only-placeholder",
+  };
+});
 import {
   createRealtimeSecret,
   interviewerInstructions,
@@ -20,7 +29,7 @@ afterEach(() => {
 });
 const session: InterviewSession = {
   id: "i_test",
-  problemId: "cargo-match",
+  problemId: "lc-1",
   createdAt: "2030-01-01",
   updatedAt: "2030-01-01",
   status: "ready",
@@ -46,6 +55,18 @@ function content() {
   });
 }
 describe("realtime API contract", () => {
+  it("lets the explicit process-only AI disable switch override both project and inherited credentials", () => {
+    vi.stubEnv("INTERVIEW_DISABLE_AI", "1");
+    vi.stubEnv("OPENAI_API_KEY", "inherited-test-placeholder");
+    const folder = mkdtempSync(join(tmpdir(), "roundtable-disabled-config-"));
+    try {
+      const file = join(folder, ".env.local");
+      writeFileSync(file, "OPENAI_API_KEY=project-test-placeholder\n");
+      expect(openaiApiKey(file)).toBeUndefined();
+      vi.stubEnv("INTERVIEW_DISABLE_AI", "0");
+      expect(openaiApiKey(file)).toBe("project-test-placeholder");
+    } finally { rmSync(folder, { recursive: true, force: true }); }
+  });
   it("allows an explicit project key to override a stale inherited credential", () => {
     vi.stubEnv("OPENAI_API_KEY", "stale-test-placeholder");
     const folder = mkdtempSync(join(tmpdir(), "roundtable-config-"));
