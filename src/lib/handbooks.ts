@@ -10,7 +10,7 @@ import { leetcodeHandbookSeeds } from "./leetcode-handbook-seeds";
 import { examplesForStage, interviewExamples } from "./interview-examples";
 
 export const HANDBOOK_VERSION = "2026-12-27.2";
-export const PROMPT_VERSION = "interviewer-leetcode-v2";
+export const PROMPT_VERSION = "interviewer-leetcode-v4";
 
 const goals: Record<InterviewStage, [string, string]> = {
   intro: [

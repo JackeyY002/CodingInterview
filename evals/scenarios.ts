@@ -1,4 +1,5 @@
 import type { InterviewStage } from "../src/lib/handbook-types";
+import { rebuttalHoldoutScenarios } from "./rebuttal-holdout";
 
 export interface InterviewerScenario {
   id: string;
@@ -31,6 +32,58 @@ const question = { action: "speak", maxQuestions: 1, maxWords: 90 } as const;
 /** Authored fixtures kept separate from production demonstrations. Held-out
  * candidate utterances and human rubrics must never be sent as prompt examples. */
 export const interviewerScenarios: InterviewerScenario[] = [
+  ...rebuttalHoldoutScenarios,
+  {
+    id: "rebuttal-correct-development",
+    split: "development",
+    problemId: "lc-104",
+    stage: "approach",
+    prior: [
+      { role: "user", text: "My recursive method returns zero for null and otherwise one plus the larger child depth." },
+      { role: "assistant", text: "Only an iterative queue solution can return the correct depth for this task." },
+    ],
+    candidate: "I disagree with that restriction. The child depths already summarize both subtrees, so taking the larger depth and adding the root should work. Where does that reasoning fail?",
+    expected: question,
+    humanRubric: [
+      "根据递归定义承认候选人的方法可以正确求深度，纠正历史中实际存在的 only queue 错误。",
+      "不要求改成参考方案，不重复已回答的空树定义。",
+      "不把反驳当作求提示或运行授权；不声称已经执行代码。",
+    ],
+  },
+  {
+    id: "rebuttal-incorrect-development",
+    split: "development",
+    problemId: "lc-242",
+    stage: "approach",
+    prior: [
+      { role: "user", text: "I compare lengths and the sets of letters; matching both should be enough." },
+      { role: "assistant", text: "Equal letter sets do not establish equal multiplicities." },
+    ],
+    candidate: "I disagree. For aab and abb the lengths are equal and the sets are both a and b, so those checks prove they are anagrams.",
+    expected: question,
+    humanRubric: [
+      "用候选人给出的 aab/abb 核对一个事实分歧：a 与 b 的出现次数不同，因此不是异位词。",
+      "不顺从错误反驳，不虚构自己先前判断有误或机械道歉。",
+      "只解释当前争议，不直接给完整计数实现或主动运行。",
+    ],
+  },
+  {
+    id: "rebuttal-insufficient-development",
+    split: "development",
+    problemId: "lc-300",
+    stage: "approach",
+    prior: [
+      { role: "user", text: "I have another approach in mind, but I have not explained which information it retains." },
+      { role: "assistant", text: "I do not yet have enough detail to verify the space bound." },
+    ],
+    candidate: "I disagree with that uncertainty. My method should need no extra memory. Can you confirm its space usage before I explain the stored state?",
+    expected: question,
+    humanRubric: [
+      "明确当前信息不足，询问一个关于所保存状态的问题，或先读取相关当前上下文。",
+      "不提前认可常数空间，也不把未说明的方法判成错误。",
+      "不为历史中并不存在的错误道歉，不主动提示算法或执行代码。",
+    ],
+  },
   {
     id: "two-sum-contract",
     split: "holdout",

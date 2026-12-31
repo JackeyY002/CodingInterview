@@ -230,11 +230,14 @@ describe("interview quality checks", () => {
   });
   it("requires one appropriate hint tool call with valid arguments", () => {
     const fixture = interviewerScenarios.find((s) => s.id === "first-hint")!;
+    const hint = problems.find((problem) => problem.id === fixture.problemId)!.hints[0];
     expect(
       checkTurn(fixture, {
         action: "response",
-        text: "",
-        calls: [{ name: "request_hint", arguments: "{}" }],
+        text: hint,
+        calls: [{ name: "request_hint", arguments: "{}", call_id: "call_hint", round: 1 }],
+        toolResults: [{ name: "request_hint", call_id: "call_hint", round: 1, hintLevelBefore: 0, hintLevelAfter: 1, replayed: false, simulated: true, output: { data: { level: 1, text: hint } } }],
+        responses: [{ round: 1, hintLevel: 0, text: "", toolCallIds: ["call_hint"] }, { round: 2, hintLevel: 1, text: hint, toolCallIds: [] }],
       }),
     ).toEqual([]);
     expect(

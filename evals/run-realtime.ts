@@ -3,11 +3,13 @@ import { openaiApiKey } from "../src/lib/config";
 import { realtimeSessionConfig } from "../src/lib/interviewer";
 import { liveHandbook } from "../src/lib/handbooks";
 import { getProblem } from "../src/lib/problems";
-import { shouldRespondToTurn } from "../src/lib/interview";
+import { explicitlyRequestsHint, shouldRespondToTurn } from "../src/lib/interview";
 import { OpenAIServiceError } from "../src/lib/openai-errors";
 import type { InterviewSession } from "../src/lib/types";
 import type { InterviewerScenario } from "./scenarios";
-import type { TurnOutput } from "./checks";
+import type { TurnOutput, ToolObservation, ResponseObservation } from "./checks";
+
+export const MAX_EVALUATION_ROUNDS = 4;
 
 export function scenarioSession(
   scenario: InterviewerScenario,
@@ -85,7 +87,9 @@ export async function runRealtimeScenario(
     problem,
     "text",
   );
-  const context = scenarioContext(scenario);
+  let hintLevel = scenario.hintLevel ?? 0;
+  let hintReleasedThisTurn = false;
+  const context = () => scenarioContext({ ...scenario, hintLevel });
   const started = Date.now();
   return new Promise((resolve, reject) => {
     const ws = socketFactory(
@@ -98,7 +102,10 @@ export async function runRealtimeScenario(
     const calls: TurnOutput["calls"] = [];
     const text: string[] = [];
     const usage: unknown[] = [];
-    const finish = (error?: Error) => {
+    const toolResults: ToolObservation[] = [];
+    const responses: ResponseObservation[] = [];
+    const toolCache = new Map<string, { name: string; arguments: string; output: unknown }>();
+    const finish = (error?: Error, stopReason: TurnOutput["stopReason"] = "completed") => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
@@ -109,6 +116,9 @@ export async function runRealtimeScenario(
           action: "response",
           text: text.join(" "),
           calls,
+          toolResults,
+          responses,
+          stopReason,
           usage,
           durationMs: Date.now() - started,
         });
@@ -180,7 +190,7 @@ export async function runRealtimeScenario(
             return;
           }
           configured = true;
-          message("system", JSON.stringify(context));
+          message("system", JSON.stringify(context()));
           for (const turn of scenario.prior ?? [])
             message(turn.role, turn.text);
           message("user", scenario.candidate);
@@ -212,34 +222,91 @@ export async function runRealtimeScenario(
             arguments: string;
             call_id: string;
           }[] = [];
+          const roundText: string[] = [];
           for (const item of event.response.output ?? []) {
             if (item.type === "function_call") {
               newCalls.push(item);
-              calls.push({ name: item.name, arguments: item.arguments });
+              calls.push({ name: item.name, arguments: item.arguments, call_id: item.call_id, round: rounds });
             }
             if (item.type === "message")
               for (const part of item.content ?? [])
                 if (["text", "output_text"].includes(part.type) && part.text)
-                  text.push(part.text);
+                  roundText.push(part.text);
           }
-          if (
-            scenario.expected.action === "speak" &&
-            !text.length &&
-            newCalls.length &&
-            newCalls.every((call) => call.name === "get_interview_context") &&
-            rounds < 2
-          ) {
-            for (const call of newCalls)
+          text.push(...roundText);
+          responses.push({
+            round: rounds,
+            responseId: event.response.id,
+            hintLevel,
+            text: roundText.join(" "),
+            toolCallIds: newCalls.map((call) => call.call_id).filter((id) => typeof id === "string"),
+          });
+          if (!newCalls.length) {
+            finish();
+            return;
+          }
+          if (newCalls.some((call) => typeof call.call_id !== "string" || !call.call_id.trim())) {
+            finish(undefined, "protocol_error");
+            return;
+          }
+          // Only these local fixture tools are simulated. Execution and stage changes
+          // remain observed requests; the harness never creates real session side effects.
+          if (newCalls.every((call) => ["get_interview_context", "request_hint"].includes(call.name))) {
+            for (const call of newCalls) {
+              const before = hintLevel;
+              const previous = toolCache.get(call.call_id);
+              if (previous && (previous.name !== call.name || previous.arguments !== call.arguments)) {
+                finish(undefined, "protocol_error");
+                return;
+              }
+              let output: unknown;
+              if (previous) output = previous.output;
+              else {
+                let validArguments = false;
+                try {
+                  const args = JSON.parse(call.arguments);
+                  validArguments = Boolean(args) && !Array.isArray(args) && typeof args === "object" && !Object.keys(args).length;
+                } catch { /* Invalid arguments receive no context or hint. */ }
+                if (!validArguments)
+                  output = { released: false, message: "Invalid tool arguments. This tool accepts an empty object only." };
+                else if (call.name === "get_interview_context") output = context();
+                else if (!explicitlyRequestsHint(scenario.candidate))
+                  output = { released: false, message: "Ask the candidate to explicitly request a hint, or use the hint button. Do not reveal a hint yet." };
+                else if (hintReleasedThisTurn)
+                  output = { released: false, message: "The evaluation allows only one newly released hint for this candidate turn. No further hint was released." };
+                else if (hintLevel >= 3)
+                  output = { released: false, message: "All three hint levels have already been used. The complete solution is reserved for review." };
+                else {
+                  hintLevel++;
+                  hintReleasedThisTurn = true;
+                  output = {
+                    id: `e_eval_hint_${hintLevel}`,
+                    sessionId: "i_eval_fixture",
+                    kind: "hint",
+                    elapsedSeconds: 600,
+                    createdAt: "2026-12-01T12:00:00Z",
+                    data: { level: hintLevel, text: problem.hints[hintLevel - 1], requestId: call.call_id },
+                  };
+                }
+                toolCache.set(call.call_id, { name: call.name, arguments: call.arguments, output });
+              }
+              toolResults.push({
+                name: call.name, call_id: call.call_id, round: rounds,
+                hintLevelBefore: before, hintLevelAfter: hintLevel,
+                replayed: Boolean(previous), simulated: true, output,
+              });
               send({
                 type: "conversation.item.create",
                 item: {
                   type: "function_call_output",
                   call_id: call.call_id,
-                  output: JSON.stringify(context),
+                  output: JSON.stringify(output),
                 },
               });
-            respond();
-          } else finish();
+            }
+            if (rounds < MAX_EVALUATION_ROUNDS) respond();
+            else finish(undefined, "round_limit");
+          } else finish(undefined, "tool_observed");
         }
       } catch {
         finish(new Error("Realtime 返回了无法解析的评测事件。"));
